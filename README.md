@@ -1,20 +1,24 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# Consultation simulator
 
-# Run and deploy your AI Studio app
+A scripted conversation turns a consultation request into a lead record. The transcript, project notes and score update together.
 
-This contains everything you need to run your app locally.
+[Open Consultation simulator](https://codify-ai-labs.vercel.app) · React · TypeScript · Vite · Tailwind CSS
 
-View your app in AI Studio: https://ai.studio/apps/drive/1SbfQMCO1UR4IrXlKQJrZ0xWmUqkU2vQJ
+## Walkthrough
 
-## Run Locally
+Start the simulation, select the two suggested replies and enter a fictional name. Reset the session to clear the record. The audio sample plays separately. No microphone, model credentials or CRM connection are required.
 
-**Prerequisites:**  Node.js
+## Code guide
 
+[App.tsx](App.tsx) coordinates the transcript and delayed replies. [lead.ts](lead.ts) scores each record using intent, notes and name. [Tests](test/lead.test.mjs) cover all four scores and blank input.
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## Local development
+
+Use Node.js 22.18 or newer and npm.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000). Run `npm test` for the scoring rules and `npm run build` for a type-checked production build. Use `npm run preview` to inspect the build.

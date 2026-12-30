@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   MessageSquare, 
@@ -24,36 +23,21 @@ import {
 } from 'lucide-react';
 import { Scenario, CapturedData, DemoStep } from './types';
 
-// --- Constants ---
+import { calculateLeadScore } from './lead';
 
-const DEMO_AUDIO_URL = 'https://raw.githubusercontent.com/ynssssssss/Showcase/main/public/Tests.mp3';
+const DEMO_AUDIO_URL = '/Tests.mp3';
 
 const FAQ_ITEMS = [
-  { q: "How fast can we launch?", a: "Most enterprise deployments are completed within 7-14 days. This includes knowledge base ingestion, technical CRM integration, and voice calibration for your specific brand voice." },
-  { q: "Is the solution compliant with industry standards?", a: "Yes. Our agents are built on a secure infrastructure that supports SOC2 Type II, HIPAA, and GDPR-compliant data processing pipelines." },
-  { q: "Can it transfer to a human?", a: "Absolutely. You can define specific 'Escalation Triggers' that immediately route the session to a human agent with a full real-time transcript." },
-  { q: "What tools can it integrate with?", a: "We support native integrations with Salesforce, HubSpot, Zendesk, Calendly, and custom backend systems." }
+  { q: "Is this a live call?", a: "The conversation follows a short script. The audio sample is a separate recording." },
+  { q: "What should I type?", a: "Use a fictional name. The demo needs no contact details." },
+  { q: "Where does the data go?", a: "The record stays in this tab. Restarting the demo clears the fields." },
+  { q: "How is the score calculated?", a: "The score changes as the caller shares an intent, project context and a name. It illustrates a simple rule, not a prediction." }
 ];
 
 const PROCESS_STEPS = [
-  {
-    icon: Database,
-    title: "1. Calibration",
-    desc: "We ingest your documentation, medical protocols, or sales scripts into our neural engine.",
-    color: "from-teal-500/20 to-transparent"
-  },
-  {
-    icon: Settings,
-    title: "2. Integration",
-    desc: "Native sync with your CRM, EHR, or scheduling software for zero-friction data flow.",
-    color: "from-blue-500/20 to-transparent"
-  },
-  {
-    icon: Globe,
-    title: "3. Deployment",
-    desc: "Your agent goes live on any telecom carrier, handling thousands of concurrent calls.",
-    color: "from-purple-500/20 to-transparent"
-  }
+  { icon: Database, title: "1. Capture intent", desc: "The first reply identifies a consultation request.", color: "from-teal-500/20 to-transparent" },
+  { icon: Settings, title: "2. Record context", desc: "A follow-up question distinguishes a new project from an existing account.", color: "from-blue-500/20 to-transparent" },
+  { icon: Globe, title: "3. Review the lead", desc: "Add a fictional name and compare the completed record with the transcript.", color: "from-purple-500/20 to-transparent" }
 ];
 
 const SCENARIO: Scenario = {
@@ -65,9 +49,9 @@ const SCENARIO: Scenario = {
     { sender: 'user', text: "I'm calling to schedule a consultation for my business.", fieldToUpdate: 'intent', valueToCapture: 'Consultation' },
     { sender: 'agent', text: "I'd be happy to help with that. Is this for a new project or an existing account?" },
     { sender: 'user', text: "It's a new project I'm starting.", fieldToUpdate: 'notes', valueToCapture: 'New Business Project' },
-    { sender: 'agent', text: "Excellent. To get started, I'll just need your full name and a contact number. Who do I have the pleasure of speaking with?" },
-    { sender: 'user', text: "Jordan Smith, 555-0123", fieldToUpdate: 'name', valueToCapture: 'Jordan Smith', isInput: true },
-    { sender: 'agent', text: "Got it, Jordan. I've recorded your details. We have openings this Thursday. Would you like a morning or afternoon slot?" }
+    { sender: 'agent', text: "What name should I use for the consultation? Please use a fictional name." },
+    { sender: 'user', text: "Jordan Smith", fieldToUpdate: 'name', valueToCapture: 'Jordan Smith', isInput: true },
+    { sender: 'agent', text: "Thanks. Your consultation request is ready for review." }
   ]
 };
 
@@ -177,6 +161,7 @@ export default function App() {
   const demoAudioRef = useRef<HTMLAudioElement | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  const replyTimer = useRef<number | undefined>(undefined);
   const currentStep = SCENARIO.steps[currentStepIndex + 1];
 
   useEffect(() => {
@@ -187,6 +172,7 @@ export default function App() {
 
   useEffect(() => {
     return () => {
+      window.clearTimeout(replyTimer.current);
       if (demoAudioRef.current) {
         demoAudioRef.current.pause();
         demoAudioRef.current = null;
@@ -253,7 +239,7 @@ export default function App() {
 
       if (agentStep) {
         setIsTyping(true);
-        setTimeout(() => {
+        replyTimer.current = window.setTimeout(() => {
           setTranscript(prev => [...prev, agentStep]);
           setIsTyping(false);
           if (agentStep.fieldToUpdate) {
@@ -268,14 +254,10 @@ export default function App() {
     }
   };
 
-  const calculateLeadScore = (data: CapturedData): string => {
-    if (data.name && data.intent) return 'Hot';
-    if (data.intent && data.notes) return 'High';
-    if (data.intent) return 'Medium';
-    return 'Low';
-  };
-
   const resetDemo = () => {
+    window.clearTimeout(replyTimer.current);
+    setManualInput('');
+    setCapturedData({ name: '', phone: '', intent: '', dateTime: '', notes: '', leadScore: 'Low' });
     setIsCalling(false);
     setTranscript([]);
     setCurrentStepIndex(0);
@@ -289,7 +271,7 @@ export default function App() {
           {[...Array(8)].map((_, i) => (
             <span key={i} className="text-black text-[11px] font-black uppercase tracking-[0.4em] flex items-center gap-6">
               <Sparkles size={14} className="animate-pulse" /> 
-              LIMITED INTERACTIVE SHOWCASE • PRODUCTION AGENTS FEATURE FULL VOICE CAPABILITIES
+              INTERACTIVE DEMO • SAMPLE DATA ONLY
               <Sparkles size={14} className="animate-pulse" />
             </span>
           ))}
@@ -311,14 +293,14 @@ export default function App() {
         <section className="pt-24 pb-12 px-6 text-center">
           <div className="max-w-4xl mx-auto animate-fade-up">
             <div className="inline-flex items-center gap-3 px-5 py-2.5 rounded-2xl bg-teal-500/10 border border-teal-500/20 text-teal-400 text-[10px] font-black uppercase tracking-[0.4em] mb-8">
-              <MonitorPlay size={14} /> Global Prototype Environment
+              <MonitorPlay size={14} /> Interactive demo
             </div>
             <h1 className="text-5xl md:text-8xl font-black tracking-tighter mb-8 leading-[0.95]">
-              CUSTOMER INTERACTION <br/>
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-teal-400 to-teal-600">REIMAGINED.</span>
+              FROM CALL <br/>
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-teal-400 to-teal-600">TO LEAD.</span>
             </h1>
             <p className="text-slate-400 text-lg md:text-2xl max-w-2xl mx-auto font-medium mb-12">
-              Witness the logic behind our medical booking and enterprise agents. Precision qualification through neural-intent mapping.
+              Follow a sample conversation and see how each reply changes the customer record.
             </p>
           </div>
         </section>
@@ -340,9 +322,9 @@ export default function App() {
                       <div className="w-24 h-24 rounded-[2rem] bg-teal-500/10 flex items-center justify-center text-teal-500 mb-10 border border-teal-500/10">
                         <Zap size={40} className="animate-pulse" />
                       </div>
-                      <h3 className="text-3xl font-black mb-4 tracking-tight uppercase">Initialize Prototype</h3>
+                      <h3 className="text-3xl font-black mb-4 tracking-tight uppercase">Try a consultation</h3>
                       <p className="text-slate-500 max-w-md text-base leading-relaxed font-bold mb-12">
-                        Step into Riley's decision-making flow. Experience real-time intent extraction and logical routing.
+                        Follow the suggested replies, then enter a fictional name to complete the lead.
                       </p>
                       
                       <div className="flex flex-col md:flex-row gap-6 w-full max-w-lg">
@@ -400,11 +382,11 @@ export default function App() {
                                 type="text"
                                 value={manualInput}
                                 onChange={(e) => setManualInput(e.target.value)}
-                                onKeyDown={(e) => e.key === 'Enter' && manualInput && !isTyping && nextStep(manualInput)}
-                                placeholder="Type response..."
+                                onKeyDown={(e) => e.key === 'Enter' && manualInput.trim() && !isTyping && nextStep(manualInput.trim())}
+                                aria-label="Fictional name" maxLength={80} placeholder="Fictional name"
                                 className="w-full h-14 bg-white/5 border border-white/10 rounded-xl px-6 text-sm font-bold focus:outline-none focus:border-teal-500 transition-all"
                               />
-                              <button onClick={() => manualInput && !isTyping && nextStep(manualInput)} disabled={isTyping || !manualInput} className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 bg-teal-500 text-black rounded-lg hover:bg-white transition-all disabled:opacity-30 flex items-center justify-center">
+                              <button onClick={() => manualInput.trim() && !isTyping && nextStep(manualInput.trim())} disabled={isTyping || !manualInput.trim()} className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 bg-teal-500 text-black rounded-lg hover:bg-white transition-all disabled:opacity-30 flex items-center justify-center">
                                 <Send size={18} />
                               </button>
                             </div>
@@ -433,14 +415,14 @@ export default function App() {
                   <div className="p-3 bg-teal-500/10 rounded-2xl border border-teal-500/20">
                     <LayoutDashboard size={24} className="text-teal-500" />
                   </div>
-                  <h4 className="text-xl font-black tracking-tighter">DATA HUD</h4>
+                  <h4 className="text-xl font-black tracking-tighter">Lead details</h4>
                 </div>
 
                 <div className="space-y-10 flex-1">
                   {[
                     { label: 'Name', value: capturedData.name, icon: User },
-                    { label: 'Neural Intent', value: capturedData.intent, icon: Brain },
-                    { label: 'Extracted Logic', value: capturedData.notes, icon: Binary },
+                    { label: 'Request', value: capturedData.intent, icon: Brain },
+                    { label: 'Project notes', value: capturedData.notes, icon: Binary },
                   ].map((field, i) => (
                     <div key={i} className="group">
                       <div className="flex items-center gap-3 text-[11px] font-black text-slate-500 uppercase tracking-[0.3em] mb-4">
@@ -483,7 +465,7 @@ export default function App() {
 
         <section className="py-24 px-6 bg-black/20">
           <div className="max-w-4xl mx-auto">
-            <h2 className="text-4xl font-black tracking-tight text-center mb-16 uppercase italic">Deployment Faq</h2>
+            <h2 className="text-4xl font-black tracking-tight text-center mb-16 uppercase italic">About the demo</h2>
             <FAQAccordion />
           </div>
         </section>
